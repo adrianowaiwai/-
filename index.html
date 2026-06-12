@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>鞋款點貨系統 (連歷史紀錄 & Excel)</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            padding: 20px;
+            background-color: #f5f5f7;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+            margin-bottom: 20px;
+        }
+        h2, h3 {
+            text-align: center;
+            margin-top: 0;
+            color: #1a1a1a;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]:focus {
+            border-color: #007aff;
+            outline: none;
+        }
+        
+        /* 歷史紀錄標籤樣式 */
+        .history-container {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px dashed #ccc;
+        }
+        .history-label {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        .history-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .history-tag {
+            background: white;
+            border: 1px solid #007aff;
+            color: #007aff;
+            padding: 6px 12px;
+            border-radius: 16px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .history-tag:hover {
+            background: #007aff;
+            color: white;
+        }
+
+        .size-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(65px, 1fr));
+            gap: 8px;
+        }
+        .size-btn {
+            padding: 12px 5px;
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.15s ease;
+        }
+        .size-btn:hover {
+            background: #e2e6ea;
+        }
+        .size-btn.active {
+            background: #007aff;
+            color: white;
+            border-color: #007aff;
+            box-shadow: 0 2px 4px rgba(0, 122, 255, 0.2);
+        }
+        .section-title {
+            margin: 15px 0 8px;
+            font-size: 14px;
+            color: #666;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 5px;
+        }
+        .submit-btn {
+            width: 100%;
+            padding: 16px;
+            background: #34c759;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .submit-btn:active {
+            background: #2db34b;
+        }
+        .table-container {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            padding: 12px 10px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+            font-size: 15px;
+        }
+        th {
+            background-color: #f8f9fa;
+            color: #555;
+            font-weight: 600;
+        }
+        .delete-btn {
+            background: #ff3b30;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .summary-section {
+            margin-top: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            font-size: 16px;
+            padding-top: 10px;
+            border-top: 2px solid #eee;
+        }
+        .export-btn {
+            width: 100%;
+            padding: 15px;
+            background: #107c41;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 17px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 15px;
+            display: block;
+            text-align: center;
+        }
+        .empty-msg {
+            text-align: center;
+            color: #999;
+            padding: 30px 0;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>入庫點貨資料輸入</h2>
+
+    <div class="form-group">
+        <label for="shoeCode">鞋款編號</label>
+        <input type="text" id="shoeCode" placeholder="請輸入或掃描鞋款編號">
+        
+        <div id="historyContainer" class="history-container" style="display: none;">
+            <div class="history-label">最近輸入 (點擊快速填入)：</div>
+            <div id="historyList" class="history-list">
+                </div>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>選擇鞋碼</label>
+        <div class="section-title">女裝 (W5 - W9)</div>
+        <div class="size-grid" id="womensSizes"></div>
+        <div class="section-title">男裝 (M6 - M12)</div>
+        <div class="size-grid" id="mensSizes"></div>
+    </div>
+
+    <button class="submit-btn" onclick="addItem()">加入點貨清單</button>
+</div>
+
+<div class="table-container">
+    <h3>當前點貨清單</h3>
+    <div id="listState"><div class="empty-msg">暫時未有數據，請喺上方輸入資料並點擊加入。</div></div>
+    <table id="inventoryTable" style="display: none;">
+        <thead>
+            <tr><th>編號</th><th>鞋碼</th><th>數量</th><th style="text-align: center;">操作</th></tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+    <div class="summary-section" id="summaryDiv" style="display: none;">
+        <span>合共種類: <span id="totalTypes">0</span> 款</span>
+        <span>總對數: <span id="totalPairs">0</span> 對</span>
+    </div>
+    <button class="export-btn" id="exportBtn" onclick="exportToExcel()" style="display: none;">
+        📊 生成並下載點貨表 Excel (.xlsx)
+    </button>
+</div>
+
+<script>
+    let inventoryData = [];
+    let selectedSize = '';
+    let codeHistory = []; // 儲存輸入過嘅鞋款編號
+
+    function createSizeButtons(containerId, prefix, start, end) {
+        const container = document.getElementById(containerId);
+        for (let i = start; i <= end; i += 0.5) {
+            const btn = document.createElement('button');
+            btn.className = 'size-btn';
+            btn.innerText = `${prefix}${i}`;
+            btn.onclick = (e) => { e.preventDefault(); selectSize(btn, `${prefix}${i}`); };
+            container.appendChild(btn);
+        }
+    }
+
+    function selectSize(clickedBtn, size) {
+        document.querySelectorAll('.size-btn').forEach(btn => btn.classList.remove('active'));
+        clickedBtn.classList.add('active');
+        selectedSize = size;
+    }
+
+    function addItem() {
+        const shoeCodeInput = document.getElementById('shoeCode');
+        const shoeCode = shoeCodeInput.value.trim().toUpperCase();
+
+        if (!shoeCode) { alert('請輸入鞋款編號！'); shoeCodeInput.focus(); return; }
+        if (!selectedSize) { alert('請選擇鞋碼！'); return; }
+
+        // 加入歷史紀錄 (如果未有記錄)
+        if (!codeHistory.includes(shoeCode)) {
+            codeHistory.push(shoeCode);
+            renderHistory();
+        }
+
+        const existingItem = inventoryData.find(item => item.code === shoeCode && item.size === selectedSize);
+        if (existingItem) {
+            existingItem.quantity += 1;
+        } else {
+            inventoryData.push({ code: shoeCode, size: selectedSize, quantity: 1 });
+        }
+
+        renderTable();
+        selectedSize = '';
+        document.querySelectorAll('.size-btn').forEach(btn => btn.classList.remove('active'));
+    }
+
+    // 渲染歷史紀錄標籤
+    function renderHistory() {
+        const container = document.getElementById('historyContainer');
+        const list = document.getElementById('historyList');
+        
+        if (codeHistory.length > 0) {
+            container.style.display = 'block';
+            list.innerHTML = '';
+            
+            // 將最新輸入嘅排喺最前
+            const reversedHistory = [...codeHistory].reverse();
+            
+            reversedHistory.forEach(code => {
+                const tag = document.createElement('div');
+                tag.className = 'history-tag';
+                tag.innerText = code;
+                // 點擊後自動填入輸入框
+                tag.onclick = () => {
+                    document.getElementById('shoeCode').value = code;
+                };
+                list.appendChild(tag);
+            });
+        }
+    }
+
+    function deleteItem(index) {
+        inventoryData.splice(index, 1);
+        renderTable();
+    }
+
+    function renderTable() {
+        const table = document.getElementById('inventoryTable');
+        const tbody = document.getElementById('tableBody');
+        const emptyMsg = document.getElementById('listState');
+        const summaryDiv = document.getElementById('summaryDiv');
+        const exportBtn = document.getElementById('exportBtn');
+
+        if (inventoryData.length === 0) {
+            table.style.display = 'none';
+            summaryDiv.style.display = 'none';
+            exportBtn.style.display = 'none';
+            emptyMsg.style.display = 'block';
+            return;
+        }
+
+        emptyMsg.style.display = 'none';
+        table.style.display = 'table';
+        summaryDiv.style.display = 'flex';
+        exportBtn.style.display = 'block';
+
+        tbody.innerHTML = '';
+        let totalPairs = 0;
+
+        inventoryData.forEach((item, index) => {
+            totalPairs += item.quantity;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${item.code}</strong></td>
+                <td><span style="color:#007aff; font-weight:600;">${item.size}</span></td>
+                <td>${item.quantity} 對</td>
+                <td style="text-align: center;"><button class="delete-btn" onclick="deleteItem(${index})">刪除</button></td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        document.getElementById('totalTypes').innerText = inventoryData.length;
+        document.getElementById('totalPairs').innerText = totalPairs;
+    }
+
+    function exportToExcel() {
+        if (inventoryData.length === 0) return;
+        const excelRows = inventoryData.map((item, index) => ({
+            '序號': index + 1, '鞋款編號 (Style Code)': item.code, '鞋碼 (Size)': item.size, '實點數量 (Qty)': item.quantity
+        }));
+        const worksheet = XLSX.utils.json_to_sheet(excelRows);
+        worksheet['!cols'] = [{ wch: 8 }, { wch: 25 }, { wch: 15 }, { wch: 15 }];
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "點貨清單明細");
+        
+        const now = new Date();
+        const dateStr = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0') + '_' + String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0');
+        XLSX.writeFile(workbook, `鞋款庫存點貨表_${dateStr}.xlsx`);
+    }
+
+    createSizeButtons('womensSizes', 'W', 5, 9);
+    createSizeButtons('mensSizes', 'M', 6, 12);
+</script>
+
+</body>
+</html>
